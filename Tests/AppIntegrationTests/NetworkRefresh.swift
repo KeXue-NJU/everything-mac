@@ -124,6 +124,8 @@ private final class ShareFixture: @unchecked Sendable {
         try await waitUntil { await settled(index) && fixture.callCount == 2 }
         require(await hits(index, "old.txt").isEmpty)
         require(await hits(index, "new.txt").count == 1)
+        require(!index.activitySnapshot().events.contains { $0.kind == .cacheSaveStarted },
+                "Automatic refresh bypassed the power-aware timer")
 
         let paused = NetworkShareRefreshPolicy(paused: true, interval: 60)
         await index.setShareRefreshPolicy(paused, for: share)
@@ -134,6 +136,7 @@ private final class ShareFixture: @unchecked Sendable {
         require(await restored.currentShareRefreshPolicy(for: share) == paused)
         await index.refreshShare(share)
         try await waitUntil { await settled(index) && fixture.callCount == 3 }
+        try await waitUntil { index.activitySnapshot().cache.lastOperation == .cacheSaved }
         require(await index.networkShareStatuses()[0].paused)
         await index.setShareRefreshPolicy(NetworkShareRefreshPolicy(interval: 60), for: share)
         try await waitUntil { await settled(index) && fixture.callCount == 4 }
